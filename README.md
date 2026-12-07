@@ -202,6 +202,12 @@ This project is mostly an arrangement of other people's work:
 
 Check each model's own card for its licence and dataset terms before you ship anything built on it.
 
+## Author
+
+Huỳnh Mai Phúc (Plone Mraz), ORCID [0009-0009-0571-7151](https://orcid.org/0009-0009-0571-7151)
+
+Code written with AI agent run by Claude Code (Anthropic)
+
 ## Licence
 
 Apache-2.0. The full text is in [LICENSE](LICENSE), and every source file carries an `SPDX-License-Identifier: Apache-2.0` header.
