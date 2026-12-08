@@ -90,7 +90,7 @@ The browser tests need Playwright, which is deliberately not a dependency becaus
 
 ```
 npm install --no-save playwright
-CHROMIUM_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe" npm test
+CHROMIUM_PATH=/usr/bin/google-chrome npm test
 ```
 
 Edge works as well. Only run `npx playwright install chromium` if no such browser exists.
