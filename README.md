@@ -17,18 +17,16 @@ This is an honest read of where the code is, so nobody wastes an evening.
 - `src/output/` — renders a page with its translations set in place, at the source resolution, and writes each approved page into the output folder. Tested in a real browser: the original text is gone, the translation is drawn, the artwork is byte-identical, and regions the user did not approve are untouched. Run `npm run test:render`.
 - **The whole manual path.** Load a page, draw a region, type a translation, approve it, export it — and get that page back as a PNG with the text set in place. Driven end to end in a real browser by `npm run test:app`. This is the path that needs no model and no API key, so it is the one that must never break.
 
-**Written but never executed:**
-
-- The on-device reading and translation paths. They typecheck and bundle, but the models behind them have not been run, because they were written in an environment where `huggingface.co` is unreachable. First real run is still ahead.
+- **Offline reading and translation, on a machine that has the reader's model.** The page is searched for bubbles, the Japanese is read and put into English, all inside the browser. Last run on 2026-12-31 in Chrome, on a drawn test page of three bubbles: all three found, read exactly and translated (久しぶり → "It's been a while."). Loading the models took 41 s the first time, the page 6 s. On a real manga page (2026-09-21) 17 regions were found and read, and the two checked against the page were right. No test in `npm test` covers this yet.
 
 **Does not work:**
 
-- **Automatic translation has never actually run.** The engine layer is wired into the interface, but the on-device models were written in an environment where `huggingface.co` is unreachable, so nobody has yet watched them read a page. Expect the first run to need fixing.
+- **Offline translation from a fresh clone.** The reader's model is an ONNX export of `manga-ocr` made for this app, and it is not in the repository or published anywhere yet (see [Offline](#offline--on-your-own-device)). Without it the offline engine stops with an error instead of translating.
 - There is no desktop build and no Android build yet.
 - The layout has no responsive breakpoints and will not fit a phone screen.
 - `server.ts` still exists, and `npm run dev` still goes through it, although nothing in the app calls it any more.
 
-So: you can already use this as a hand-lettering tool — load pages, translate them yourself, export them, and the files are real. The automatic part is built but unproven.
+So: you can use this as a hand-lettering tool today — load pages, translate them yourself, export them, and the files are real. Automatic translation on your own device works, but only once you have the reader's model.
 
 ---
 
@@ -64,22 +62,33 @@ You choose one; you can switch at any time.
 
 ### Offline — on your own device
 
-No account, no key, no network after the first download. This is the default and the priority.
+No account and no key. The models are fetched once and kept, after which it is meant to need no network; that has not yet been tested with the network off. This is the default and the priority.
 
 | Step | What runs |
 | --- | --- |
 | Find text regions | `BubbleDetector`, classical computer vision, no download |
-| Read the text | [`manga-ocr`](https://huggingface.co/kha-white/manga-ocr-base) via [ONNX build](https://huggingface.co/onnx-community/manga-ocr-base-ONNX) |
+| Read the text | [`manga-ocr`](https://huggingface.co/kha-white/manga-ocr-base), as an ONNX export of our own |
 | Translate | [`opus-mt-ja-en`](https://huggingface.co/Xenova/opus-mt-ja-en) |
 
-Everything runs through [Transformers.js](https://github.com/huggingface/transformers.js) on ONNX Runtime Web, in the page itself.
+Everything runs in the page itself, on ONNX Runtime Web. The translator goes through [Transformers.js](https://github.com/huggingface/transformers.js), which downloads it from Hugging Face. The reader is driven directly, because Transformers.js cannot run `manga-ocr`.
+
+**The reader's model has to be put in place by hand.** The app looks for it in `public/models/manga-ocr/`, which git ignores:
+
+```
+public/models/manga-ocr/
+├── onnx/encoder_model.onnx
+├── onnx/decoder_model.onnx
+└── vocab.txt
+```
+
+The one used here was exported from `kha-white/manga-ocr-base` with Optimum and quantised to int8. The public ONNX conversions that were tried did not work.
 
 **Its limits, stated plainly:**
 
 - **Japanese to English only.** `manga-ocr` reads Japanese and nothing else; `opus-mt-ja-en` writes English and nothing else. Ask for another pair and the engine refuses and points you at the AI engine. It does not guess.
 - **Sound effects drawn over artwork are missed.** The default detector finds light regions enclosed by line art — speech and thought bubbles. An SFX painted across a panel has no enclosing region to find. A trained detector behind the same interface will fix this; the slot is already there.
 - **The translation reads stiff.** `opus-mt-ja-en` is a compact machine translation model, not a large language model. It gets the meaning across. It does not get the voice across. That is what the review step is for.
-- Models are roughly 200 MB, downloaded once and cached.
+- The models are roughly 225 MB: 117 MB for the reader, 109 MB for the translator.
 
 ### AI — your own API key
 
@@ -115,19 +124,19 @@ npm run dev          # http://localhost:3000
 | `npm run test:app` | Drive the whole app end to end, in a real browser |
 | `npm test` | All three |
 
-`npm run dev` and `npm start` still go through `server.ts`, which is on its way out. They will disappear once the UI talks to the engine layer directly.
+`npm run dev` and `npm start` still go through `server.ts`, which is on its way out: it only serves the app now, and goes when plain Vite takes its place in those scripts.
 
 ### Configuration
 
-Copy `.env.example` to `.env` if you want to use the AI engine from the server path that still exists:
+None is needed. The AI engine takes its key from a field in the app, and keeps it on your device.
+
+`.env.example` belongs to the old server path, which nothing in the app calls any more:
 
 ```bash
 GEMINI_API_KEY="your-key"       # https://aistudio.google.com/apikey
 GEMINI_MODEL="gemini-3.8-flash" # optional; any multimodal Gemini model
 DEFAULT_TARGET_LANG="English"   # optional
 ```
-
-None of this is needed for the offline engine, and none of it will be needed at all once the engine layer is wired in — the key will be a field in the app, stored on your device.
 
 ### Running the detector test
 
@@ -154,7 +163,8 @@ src/
 │   │   └── index.ts     AiEngine + the provider registry
 │   └── offline/
 │       ├── bubbleDetector.ts   classical detection, no download
-│       └── index.ts            Transformers.js OCR + translation
+│       ├── mangaOcr.ts         reads Japanese, on ONNX Runtime directly
+│       └── index.ts            the offline engine; Transformers.js translates
 ├── output/              rendering approved pages and writing them out
 │   ├── renderPage.ts    cover the original, set the translation, encode
 │   ├── destination.ts   a folder you picked, or one download per page
@@ -170,6 +180,8 @@ tests/
 ├── bubble-detector.mjs  browser test for the detector
 ├── render-page.mjs      browser test for the renderer
 └── app-flow.mjs         end-to-end test of the whole manual path
+scripts/
+└── sync-ort.mjs         copies ONNX Runtime's files into public/ort/
 server.ts                Express + Gemini — being retired
 ```
 
