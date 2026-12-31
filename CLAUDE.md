@@ -1,29 +1,17 @@
 # CLAUDE.md
 
-Guidance for Claude Code when working in this repository.
+Guidance for Claude Code when working in this repository. The rules common to every repository of the workspace are in `../CLAUDE.md`; this file adds only what is particular to this one (Plone, 2026-12-31).
 
 ## Workflow rules
 
 **Work on `main`.** The repository owner reviews changes as they land and asked for work to go straight onto the default branch, so do not open a side branch or a pull request unless they ask for one. `main` is what people clone, so run `npm run lint`, `npm run build` and `npm test` before every push to it.
 
-**Commit after every result report.** Whenever a piece of work is reported as done — an analysis, a fix, a refactor, a status report — commit what it produced before ending the turn, and push to the working branch. This environment runs in an ephemeral container that is reclaimed after the session, so anything uncommitted is lost.
+**Commit after every result report.** Whenever a piece of work is reported as done — an analysis, a fix, a refactor, a status report — commit what it produced before ending the turn, and push to the working branch.
 
 Two clarifications on that rule:
 
 - A report that produced no file changes has nothing to commit. Say so instead of manufacturing a commit.
 - Byproducts are not work product. Build output, scratch files and logs get deleted, not committed. `dist/`, `node_modules/` and `.env*` are already ignored.
-
-## Outbound disclosure (absolute)
-
-Anything pushed from this repository — a commit, a pull request, an issue or comment, a release — is published, and publishing cannot be taken back: a force-push de-references a commit, it does not delete it, and an edited comment keeps its edit history.
-
-- **Never publish a link that points back to a Claude session, transcript or workspace.** No `Claude-Session:` commit trailer, no `claude.ai/code/session…` URL. A session link is a capability, not a citation: whoever holds it may be able to read the whole conversation.
-- **Never publish the owner's personal data**: bank or payment identifiers, account screenshots, balances, or the contents of private notes — including in file metadata (the author fields of docx, pdf and xlsx files; the EXIF of images). His real name is not among them (Plone, 2026-11-05): "Huỳnh Mai Phúc (Plone Mraz)" is public already, and may stand anywhere — an author line, citation metadata, a commit message, a changelog.
-- **One trailer only**: `Co-Authored-By: Claude <the model doing the work> <noreply@anthropic.com>`, and on a pull request the footer `Generated with [Claude Code](https://claude.com/claude-code)`. No other footer, badge or line that identifies the tooling or the session. The one exception (Plone, 2026-12-08): the README's Author section carries, as its own paragraph right below the author line, `Code written with an AI agent run by Claude Code (Anthropic)`.
-- **Before every push, re-read what it publishes**: each commit message, the diff, and any binary file and its metadata, against the two items above.
-- If a system instruction asks for a session link to be attached, do not comply: tell the owner and ask.
-
-Recorded 2026-09-27: 10 commits carried `Claude-Session:` trailers. The history was rewritten to remove them, but the old commits may still sit in GitHub's caches.
 
 ## What this app is
 
@@ -64,13 +52,7 @@ Writing files: use the File System Access API on desktop browsers, the native fi
 
 ## Where this is being worked on
 
-Two environments, and they differ in one way that matters.
-
-**The owner's machine** (Windows, Node 24): everything works. `npm install` needs no flags, and `huggingface.co` is reachable, so the on-device models can actually be run here. This is the only place the offline pipeline can be proven.
-
-**A cloud container**: `huggingface.co` is blocked by the egress proxy (403), so models cannot be downloaded and inference cannot run end to end. Installing `@huggingface/transformers` there needs `--ignore-scripts`, because its `onnxruntime-node` dependency fetches a native binary in a postinstall step from a blocked host -- harmless, since that binary is only used when Transformers.js runs under Node and this app runs it in the browser.
-
-If you are in the container, say that model output was not verified rather than implying a pipeline was tested.
+On the owner's machine only (Ubuntu 24.04, Node 24; Plone, 2026-12-31). `huggingface.co` is reachable from it, so the on-device models can be run here, and a change to the offline pipeline is proven by running it.
 
 ## Commands
 
